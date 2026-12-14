@@ -22,8 +22,7 @@ jobs:
         include:
           - { os: ubuntu-24.04, target: native, file: lib/libhddvd-isoplay.so, asset: libhddvd-isoplay-linux-x86_64.so, test: true }
           - { os: ubuntu-24.04, target: x86_64-windows-gnu, file: bin/hddvd-isoplay.dll, asset: hddvd-isoplay-windows-x86_64.dll }
-          - { os: macos-latest, target: aarch64-macos, file: lib/libhddvd-isoplay.dylib, asset: libhddvd-isoplay-macos-arm64.dylib, test: true }
-          - { os: macos-latest, target: x86_64-macos, file: lib/libhddvd-isoplay.dylib, asset: libhddvd-isoplay-macos-x86_64.dylib }
+          - { os: macos-latest, target: aarch64-macos, file: lib/libhddvd-isoplay.dylib, asset: libhddvd-isoplay-macos-arm64.dylib, test: true, also: x86_64-macos }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,10 +39,17 @@ jobs:
         run: zig build test --summary all $ALSA
       - run: zig build lib --prefix out -Dtarget=${{ matrix.target }} $ALSA
       - run: cp out/${{ matrix.file }} ${{ matrix.asset }}
+      # One macOS job builds both: a second one waits for a free macOS runner, and can wait until it's cancelled.
+      - if: matrix.also
+        run: |
+          zig build lib --prefix out-x64 -Dtarget=${{ matrix.also }}
+          cp out-x64/lib/libhddvd-isoplay.dylib libhddvd-isoplay-macos-x86_64.dylib
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          path: |
+            ${{ matrix.asset }}
+            libhddvd-isoplay-macos-x86_64.dylib
 
   release:
     needs: build
